@@ -1,224 +1,109 @@
-# Project Plan: Paper II - Zhou et al. 2023
+# Project Plan - Paper II (*Niphotrichum japonicum*)
 
-## Chromosome-level genome assembly of *Niphotrichum japonicum*
+**Course:** 1MB462 Genome Analysis, Uppsala University 2026
+**Paper:** Zhou et al. 2023, *Chromosome-level genome assembly of Niphotrichum japonicum provides new insights into heat stress responses in mosses*, Frontiers in Plant Science. DOI 10.3389/fpls.2023.1271357
+**Target grade:** 4–5
 
-Published: Frontiers in Plant Science, 18 October 2023
-DOI: 10.3389/fpls.2023.1271357
+## 1. Aim
 
-### Aim
+The goal of this project is to reproduce a small version of the analysis in Zhou et al. 2023. We assemble and annotate the genome of the moss *Niphotrichum japonicum* and look at which genes are differentially expressed under heat stress.
 
-Reproduce and evaluate the genome assembly and transcriptomic analyses of the moss *Niphotrichum japonicum* from Zhou et al. 2023. Specifically:
+Because of the time we have in the course, we do **not** work on the whole genome. We only assemble chromosome 3, and for the RNA-Seq we only use 6 samples (3 control and 3 heat-treated at 42 °C for 12 h) instead of all 15 samples across 5 time points. This keeps the project doable within the course deadlines while still covering every step of the pipeline.
 
-- Assemble the *N. japonicum* genome using Nanopore long reads, polished with Illumina short reads
-- Evaluate assembly quality and compare against the published assembly (191.6 Mb, contig N50 6.6 Mb, 97% BUSCO)
-- Annotate the genome (structural + functional) and compare gene count to the paper's 26,898 protein-coding genes
-- Perform differential gene expression analysis of heat stress (42C) vs control (20C) across 4 time points using 15 RNA-Seq samples
+We aim for grade 4–5, so on top of the basic pipeline we do two extra analyses (Merqury for k-mer–based assembly quality, and a synteny comparison against *Ceratodon purpureus*) and answer the grade 4 and grade 5 questions.
 
-### Experimental design (from the paper)
+## 2. Analyses and software
 
-- Organism: *Niphotrichum japonicum*, collected from Qianshan, Anhui Province, China
-- Control (H0): cultured at 20C
-- Heat stress at 42C for 4 durations: H1 (1h), H3 (3h), H6 (6h), H12 (12h)
-- Samples pre-acclimated at 35C for 1h before heat treatment
-- 3 biological replicates per condition = 15 RNA-Seq samples total
-- Estimated genome size: 184.22 Mb (K-mer based)
+These are the steps we plan to run, roughly in order:
 
-### Data
+1. **Quality control** of the raw reads with FastQC.
+2. **Trimming** of the Illumina DNA reads with Trimmomatic (then re-run FastQC to confirm). The transcriptome reads are already trimmed so we use them as-is. The Nanopore reads are also used untrimmed, because the paper did not expressly mention using a tool like Filtlong or NanoFilt, and those are not yet installed on the cluster.
+3. **Genome assembly** of chromosome 3 from the Nanopore reads with Flye.
+4. **Polishing** the assembly with Pilon, using the Illumina reads mapped by BWA.
+5. **Assembly evaluation** with QUAST and BUSCO (Viridiplantae odb10).
+6. **Repeat masking** with RepeatMasker (softmask).
+7. **Structural annotation** with BRAKER3, using the Singularity image `braker3.sif` that comes with the data.
+8. **Functional annotation** with eggNOG-mapper.
+9. **RNA mapping** of the 6 samples to the softmasked assembly with hisat2.
+10. **Read counting** with featureCounts.
+11. **Differential expression** analysis with DESeq2 in R, comparing heat-treated vs control.
 
-| Data type | Sequencing | Amount | Source |
-|---|---|---|---|
-| Genomic DNA (long reads) | Nanopore PromethION | 79.16 Gb | NGDC BioProject PRJCA017860 |
-| Genomic DNA (short reads) | Illumina NovaSeq 6000 150bp PE | 120.08 Gb | NGDC BioProject PRJCA017860 |
-| RNA-Seq (15 samples) | Illumina NovaSeq 6000 150bp PE | - | NGDC BioProject PRJCA017860 |
-| Hi-C | Illumina NovaSeq 6000 150bp PE | 116.88 Gb | NGDC BioProject PRJCA017860 |
+Extras for grade 5:
 
-Raw data on UPPMAX: `/proj/uppmax2026-1-61/Genome_Analysis/` (access via softlinks only).
+- **Merqury** - k-mer based assembly evaluation using the Illumina reads.
+- **Synteny** - comparing our chr3 annotation to *C. purpureus* with jcvi / MCscan. The reference files are already provided in the data directory.
 
-### Methods: paper vs our approach
+The slowest steps are probably the Flye assembly and BRAKER3, but since we only work on one chromosome both should finish in a couple of hours. If something breaks we have the buffer days around the compulsory sessions to re-run.
 
-| Step | Paper used | We will use | Notes |
-|---|---|---|---|
-| Trimming | Trimmomatic v0.39 | Trimmomatic | Same |
-| Genome assembly | Nextdenovo v2.5.0 | Flye | Different assembler, expect different N50 |
-| Polishing (long reads) | NextPolish v1.3.1 (3 rounds) | - | We skip this step |
-| Polishing (short reads) | Pilon v1.23 (3 rounds) | Pilon | Same tool, we may do fewer rounds |
-| Scaffolding | Juicer + 3D-DNA + Juicebox | Yahs (extra) | Extra analysis |
-| Assembly QC | BUSCO v3.1.0 (Viridiplantae odb10) | BUSCO + QUAST | Same BUSCO lineage |
-| Repeat masking | RepeatMasker + de novo libraries | RepeatMasker | Simpler approach |
-| Structural annotation | BRAKER2 v2.1.5 + protein evidence from 7 species | BRAKER3 | Similar pipeline |
-| Functional annotation | eggNOG-mapper v2, InterProScan, DIAMOND, PANNZER2 | eggNOGmapper | Subset of their tools |
-| RNA mapping | HISAT2 v2.2.0 | STAR or hisat2 | Both are splice-aware |
-| Read counting | StringTie v2.2.1 (TPM) | HTSeq or featureCounts | Different counting method |
-| DE analysis | DESeq2 (FC>2, p<0.05) | DESeq2 | Same tool and thresholds |
+## 3. Time frame and checkpoints
 
-### Workflow
+Following the course schedule (Appendix III), our deadlines are:
 
-```
-Nanopore reads (79.16 Gb)
-  |
-  +--> QC (FastQC)
-  |
-  +--> Genome Assembly (Flye, ~5h 16 cores)
-  |       |
-  |       v
-  |   Draft assembly
-  |       |
-  |       v
-  |   Align Illumina reads (BWA) --> Polish (Pilon, ~12h 2 cores)
-  |       |
-  |       v
-  |   Polished assembly
-  |       |
-  |       +--> Assembly evaluation (QUAST + BUSCO)
-  |       |       Compare to paper: 191.6 Mb, N50 6.6 Mb, 97% BUSCO
-  |       |
-  |       +--> Repeat masking (RepeatMasker, ~1h40m 4 cores)
-  |       |       Paper reports 34.74% repeats
-  |       |       |
-  |       |       v
-  |       |   Softmasked genome
-  |       |       |
-  |       |       v
-  |       |   Structural annotation (BRAKER3, ~3h 16 cores)
-  |       |       Paper found 26,898 genes
-  |       |       |
-  |       |       v
-  |       |   Functional annotation (eggNOGmapper, ~2h)
-  |       |       Paper: 82.27% of genes annotated
-  |       |
-  |       +--> (Extra) Scaffold with Hi-C (Yahs, ~1h 4 cores)
-  |
-Illumina DNA reads (120.08 Gb)
-  |
-  +--> QC (FastQC)
-  |
-  +--> Trimming (Trimmomatic)
-  |
-  +--> Used for Pilon polishing (above)
-  |
-RNA-Seq reads (15 samples: H0x3, H1x3, H3x3, H6x3, H12x3)
-  |
-  +--> QC (FastQC)
-  |
-  +--> Trimming (Trimmomatic)
-  |
-  +--> QC after trimming (FastQC)
-  |
-  +--> Map to assembled genome (hisat2 or STAR)
-  |
-  +--> Read counting (HTSeq or featureCounts)
-  |
-  +--> Differential expression (DESeq2 in R)
-          Comparisons: H1 vs H0, H3 vs H0, H6 vs H0, H12 vs H0
-          Thresholds: |log2FC| > 1 and p < 0.05
-          Paper found 10,070 DEGs total
-```
-
-### Time Plan
-
-| Date | Session | Task | Status |
-|---|---|---|---|
-| 27/3 | Compulsory seminar | Attend seminar | |
-| 08/4 | GitHub/Biology | Set up GitHub repo, read paper, understand biology | |
-| 10/4 | Project plan | Finalize project plan, download metadata, set up directory structure | |
-| 15/4 | Genome assembly | Start Nanopore assembly with Flye (~5h, 16 cores). Submit as batch job. | |
-| 16/4 | Compulsory - Genome assembly | Assembly should be done. Align Illumina reads (BWA), start Pilon polishing (~12h). Submit overnight. | |
-| 21/4 | Assembly evaluation | Run QUAST + BUSCO on polished assembly. Compare to paper Table 1. | |
-| 24/4 | Genome masking | Run RepeatMasker with softmasking (~1h40m, 4 cores) | |
-| 28/4 | Compulsory - Annotation | Set up BRAKER3 (copy AUGUSTUS config + GeneMark key). Run BRAKER3 (~3h, 16 cores). Start eggNOGmapper (~2h). | |
-| 5/5 | Annotation / Comparative genomics | Finalize annotation. Start extras if time allows. | |
-| 8/5 | RNA trimming | Trim all 15 RNA-Seq samples (Trimmomatic). Run FastQC before/after. | |
-| 11/5 | Compulsory - RNA mapping | Map all 15 samples to genome (hisat2 ~20min 16 cores, or STAR ~15min 8 cores). Convert to sorted BAM. | |
-| 13/5 | Read counting | Run featureCounts on all 15 BAM files (~12h, 1 core). Submit as batch job. | |
-| 19/5 | Compulsory - DE analysis | Run DESeq2 in R: H1/H3/H6/H12 vs H0. Generate MA plots, volcano plots, PCA, heatmaps. | |
-| 22/5 | Wiki | Finalize GitHub wiki with all results, methods, and biological interpretation | |
-| 26/5 | Presentations | 10 min presentation + 5 min discussion | |
-
-### Long-running steps to plan around
-
-| Step | Software | Estimated time | Submit as |
-|---|---|---|---|
-| Genome assembly | Flye | ~5h (16 cores) | Batch job |
-| Illumina alignment for polishing | BWA + samtools | ~1h (2 cores) | Batch job |
-| Assembly polishing | Pilon | ~12h (2 cores) | Batch job (overnight) |
-| Repeat masking | RepeatMasker | ~1h40min (4 cores) | Batch job |
-| Structural annotation | BRAKER3 | ~3h (16 cores) | Batch job |
-| RNA mapping (15 samples) | hisat2 + samtools | ~20min (16 cores) | Batch job |
-| Read counting (15 samples) | featureCounts | ~12h (1 core) | Batch job (overnight) |
-
-### Directory Structure
-
-```
-genome_analysis/
-|-- analyses/
-|   |-- 01_QC_raw/
-|   |-- 02_trimming/
-|   |-- 03_QC_trimmed/
-|   |-- 04_genome_assembly/
-|   |-- 05_assembly_polishing/
-|   |-- 06_assembly_evaluation/
-|   |-- 07_repeat_masking/
-|   |-- 08_structural_annotation/
-|   |-- 09_functional_annotation/
-|   |-- 10_rna_mapping/
-|   |-- 11_read_counting/
-|   |-- 12_differential_expression/
-|-- code/
-|   |-- 00_setup.sh
-|   |-- 01_fastqc_raw.sh
-|   |-- 02_trimming.sh
-|   |-- 03_fastqc_trimmed.sh
-|   |-- 04_flye_assembly.sh
-|   |-- 05_bwa_align.sh
-|   |-- 06_pilon_polishing.sh
-|   |-- 07_quast_busco.sh
-|   |-- 08_repeatmasker.sh
-|   |-- 09_braker3.sh
-|   |-- 10_eggnog.sh
-|   |-- 11_rna_mapping.sh
-|   |-- 12_featurecounts.sh
-|   |-- 13_deseq2.R
-|-- data/
-|   |-- metadata/
-|   |   |-- SraRunTable.csv
-|   |-- raw_data -> /proj/uppmax2026-1-61/Genome_Analysis/...
-|-- results/
-    |-- figures/
-```
-
-### Data Management
-
-- Raw data accessed via softlinks (never copy)
-- All intermediate files stored in home directory on UPPMAX (`/home/<username>/`)
-- Large files (BAM) stored in project directory (`/proj/uppmax2026-1-61/nobackup/work/`)
-- All output files compressed where possible (gzip FASTQ, BAM instead of SAM)
-- Monitor disk usage with `uquota -u <username>`
-- Expected GC content: ~42% (use as sanity check in FastQC)
-
-### Reference values from the paper (for comparison)
-
-| Metric | Paper's result |
+| Date | What should be done |
 |---|---|
-| Genome size | 191.6 Mb |
-| Contig N50 | 6.60 Mb |
-| Scaffold N50 | 14.23 Mb |
-| Chromosomes | 14 |
-| GC ratio | 41.86% |
-| Protein-coding genes | 26,898 |
-| Gene density | 14.39 genes/100 kb |
-| Repeats | 34.74% |
-| BUSCO completeness | ~97% (Viridiplantae odb10) |
-| Total DEGs | 10,070 (37.44% of genes) |
-| Upregulated DEGs | 3,819 |
-| Downregulated DEGs | 6,253 |
+| 10/4 | Project plan finished (this document) |
+| 15/4 | Start running Flye assembly |
+| 16/4 | **Compulsory Genome Assembly** - draft assembly ready, start polishing |
+| 21/4 | Polished assembly + QUAST/BUSCO done + Merqury extra done |
+| 24/4 | Repeat masking done |
+| 28/4 | **Compulsory Annotation** - BRAKER3 and eggNOG-mapper finished |
+| 5/5 | Annotation wrapped up, synteny extra done |
+| 8/5 | No specific Eukaryotes task in Appendix III (this day is "RNA trimming" only on the Prokaryotes track, and our RNA reads are already trimmed). Use the day for FastQC on the transcriptome reads and preparing the hisat2 mapping. |
+| 11/5 | **Compulsory RNA mapping** - hisat2 done, start read counting |
+| 13/5 | featureCounts done, start DESeq2 |
+| 19/5 | **Compulsory DE analysis** - DEGs identified, plots made |
+| 22/5 | GitHub wiki finalized, slides started |
+| 25/5 | Slides uploaded to Studium by 12:00 |
+| 26/5 | **Presentation** (10 min + 5 min questions) |
 
-### Extra Analyses (for higher grade)
+<!--All analyses should be finished by around mid-May so we have time to write everything up in the wiki and prepare the presentation without rushing. If a step fails we use the days between compulsory sessions to redo it.-->
 
-- Scaffold assembly with Hi-C data (Yahs, ~1h) - paper used Juicer + 3D-DNA
-- Assemble chloroplast genome (GetOrganelle, ~2h) - paper used GetOrganelle v1.7.5.0 + NOVOPlasty v3.5
-- Assembly evaluation with Merqury
-- Gene enrichment analysis (rrvgo) - paper found enrichment in "response to osmotic stress", "response to karrikin"
-- Synteny plot with a related genome - paper compared to *C. purpureus* GG1 and other mosses using jcvi
-- Identify duplicated genes - paper found 7,835 duplicated genes (29.13%)
-- WGCNA co-expression network analysis - paper identified 9 modules and 122 hub genes
-- Identify gene islands (physical clusters of upregulated genes)
+## 4. Data and storage
+
+The data is on UPPMAX under `/proj/uppmax2026-1-61/Genome_Analysis/2_Zhou_2023/`. We access it with softlinks - we never copy raw data.
+
+What we have:
+
+- **Chromosome 3 subset for assembly:** Nanopore long reads, Illumina short reads (for polishing), Hi-C reads, and pre-built nanopore k-mer tables.
+- **RNA-Seq reads:** 3 Control samples and 3 Heat_42°C_12h samples, paired-end Illumina.
+- **Reference genome of *Ceratodon purpureus*** (FASTA + GFF + proteins) for the synteny extra.
+- **BRAKER3 Singularity image** (`braker3.sif`) already provided.
+- **Whole-genome Illumina reads** (CRR809859) in `reads/whole_genome_data/` - we may use these for analyses that need all the raw reads rather than just the chr3 subset (for example Merqury, where Illumina reads serve as the k-mer ground truth).
+
+For storage we follow the course rules:
+
+- Raw data stays in the course project directory, we only softlink to it.
+- Our home directory has a 32 GB limit so we only keep small things there (scripts, logs, git repo).
+- Everything else - Flye output, BAM files, BRAKER3 output, etc. - goes into `/proj/uppmax2026-1-61/nobackup/work/$USER/`.
+- We pipe BWA → samtools sort so we never write a big intermediate SAM file.
+- We check `uquota` after big steps to make sure we're not filling the home directory.
+
+Since we only work on one chromosome, the intermediate files are much smaller than a full-genome project.
+
+## 5. Data organization
+
+On UPPMAX the workspace is organized as one folder per analysis step:
+
+```
+/home/per6x/1MB462
+├── data/raw_data -> .../2_Zhou_2023/   (softlink)
+└── analyses/
+    ├── 01_fastqc_raw/
+    ├── 02_trimming/
+    ├── 03_fastqc_trimmed/
+    ├── 04_flye/
+    ├── 05_pilon/
+    ├── 06_quast_busco/
+    ├── 07_merqury/
+    ├── 08_repeatmasker/
+    ├── 09_braker3/
+    ├── 10_eggnog/
+    ├── 11_synteny/
+    ├── 12_hisat2/
+    ├── 13_featurecounts/
+    └── 14_deseq2/
+```
+
+Each folder keeps the script that produced its output, the SLURM log files, and the results. The same numbering is used for the `code/` folder in the GitHub repo so every script points to where it runs.
+
+The GitHub repo has `code/` for the SLURM and R scripts, `results/figures/` for the figures we'll use in the wiki and presentation, and the wiki itself serves as the project report. We also keep a `notes.md` where we draft answers to the grade 4 and grade 5 questions as we go, so we don't have to write everything at the end.
