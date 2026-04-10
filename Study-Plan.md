@@ -10,28 +10,36 @@ The goal of this project is to reproduce a small version of the analysis in Zhou
 
 Because of the time we have in the course, we do **not** work on the whole genome. We only assemble chromosome 3, and for the RNA-Seq we only use 6 samples (3 control and 3 heat-treated at 42 °C for 12 h) instead of all 15 samples across 5 time points. This keeps the project doable within the course deadlines while still covering every step of the pipeline.
 
-We aim for grade 4–5, so on top of the basic pipeline we do two extra analyses (Merqury for k-mer–based assembly quality, and a synteny comparison against *Ceratodon purpureus*) and answer the grade 4 and grade 5 questions.
+We aim for grade 4–5, so on top of the basic pipeline we do two extra analyses (Merqury for k-mer–based assembly quality, and a synteny comparison against *Ceratodon purpureus*) and answer the grade 4 and grade 5 questions in Studium.
 
 ## 2. Analyses and software
 
-These are the steps we plan to run, roughly in order:
+Each row is a tool we run, what data goes in, and what we get out.
 
-1. **Quality control** of the raw reads with FastQC.
-2. **Trimming** of the Illumina DNA reads with Trimmomatic (then re-run FastQC to confirm). The transcriptome reads are already trimmed so we use them as-is. The Nanopore reads are also used untrimmed, because the paper did not expressly mention using a tool like Filtlong or NanoFilt, and those are not yet installed on the cluster.
-3. **Genome assembly** of chromosome 3 from the Nanopore reads with Flye.
-4. **Polishing** the assembly with Pilon, using the Illumina reads mapped by BWA.
-5. **Assembly evaluation** with QUAST and BUSCO (Viridiplantae odb10).
-6. **Repeat masking** with RepeatMasker (softmask).
-7. **Structural annotation** with BRAKER3, using the Singularity image `braker3.sif` that comes with the data.
-8. **Functional annotation** with eggNOG-mapper.
-9. **RNA mapping** of the 6 samples to the softmasked assembly with hisat2.
-10. **Read counting** with featureCounts.
-11. **Differential expression** analysis with DESeq2 in R, comparing heat-treated vs control.
+| # | Tool | Input | Output |
+|---|---|---|---|
+| 1 | FastQC | raw chr3 Nanopore, chr3 Illumina, and 6 RNA-Seq FASTQ | HTML quality reports (per-base quality, adapter content, GC%, duplication) |
+| 2 | Trimmomatic | raw chr3 Illumina R1/R2 FASTQ | trimmed paired Illumina FASTQ (we re-run FastQC on it to confirm) |
+| 3 | Flye | chr3 Nanopore FASTQ | draft chr3 assembly (FASTA) + assembly graph + contig info file |
+| 4 | BWA-MEM + Pilon | draft chr3 assembly + trimmed chr3 Illumina | sorted DNA BAM (from BWA) + polished chr3 assembly FASTA (from Pilon) |
+| 5 | QUAST + BUSCO | polished chr3 assembly | QUAST report (size, N, N50, largest contig) + BUSCO completeness (Viridiplantae odb10) |
+| 6 | RepeatMasker (`--softmask`) | polished chr3 assembly | softmasked chr3 FASTA (repeats in lowercase) |
+| 7 | BRAKER3 (in `braker3.sif`) | softmasked chr3 assembly | GFF3 of predicted genes + predicted protein FASTA |
+| 8 | eggNOG-mapper | BRAKER3 predicted proteins | TSV with GO terms, KEGG pathways, COG categories, gene names |
+| 9 | hisat2 | 6 RNA-Seq FASTQ + hisat2 index built from softmasked chr3 | 6 sorted, indexed BAM files |
+| 10 | featureCounts | 6 sorted RNA BAMs + BRAKER3 GFF3 | `counts.tsv` (rows = genes, columns = samples) |
+| 11 | DESeq2 (R) | `counts.tsv` + sample sheet (Control / Heat_12h) | DEG table (log2FC + padj) + PCA, MA, volcano, heatmap |
 
-Extras for grade 5:
+Note on trimming: only the chr3 Illumina DNA reads are trimmed (step 2). The RNA-Seq reads are already trimmed so we skip them. The Nanopore reads are used untrimmed because the paper did not expressly mention tools like Filtlong or NanoFilt, and those are not yet installed on the cluster.
 
-- **Merqury** - k-mer based assembly evaluation using the Illumina reads.
-- **Synteny** - comparing our chr3 annotation to *C. purpureus* with jcvi / MCscan. The reference files are already provided in the data directory.
+### Extras for grade 5
+
+| Tool | Input | Output |
+|---|---|---|
+| Merqury | meryl k-mer DB built from whole-genome Illumina (`reads/whole_genome_data/CRR809859_*.fq.gz`) + polished chr3 assembly | QV score + completeness % + spectra-cn plot |
+| Synteny (jcvi / MCscan) | our BRAKER3 GFF3 + protein FASTA, plus *C. purpureus* GFF + protein FASTA from `Ceratodon_purpureus/` | dotplot + bar chart of syntenic blocks between our chr3 and *C. purpureus* |
+
+We use the whole-genome Illumina reads for Merqury (rather than the chr3 subset) because it treats the raw reads as k-mer ground truth, and more reads gives a more reliable estimate.
 
 The slowest steps are probably the Flye assembly and BRAKER3, but since we only work on one chromosome both should finish in a couple of hours. If something breaks we have the buffer days around the compulsory sessions to re-run.
 
