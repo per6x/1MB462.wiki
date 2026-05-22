@@ -32,9 +32,13 @@ Significant genes:
 
 This plot shows that the number of genes going down in heat was slightly higher than the number going up.
 
+![DESeq2 PCA plot](figures/deseq2_pca.png)
+
+The PCA plot shows that the heat-treated samples cluster away from the control samples. This means the treatment signal is clear across the RNA-seq samples.
+
 ![DESeq2 volcano plot](figures/deseq2_volcano.png)
 
-In the volcano plot, genes farther from the middle changed more between control and heat. Genes higher up have stronger statistical support.
+In the volcano plot, genes farther from the middle changed more between control and heat. Genes higher up have stronger statistical support. Selected strong genes are labeled with readable gene names.
 
 ![DESeq2 heatmap](figures/deseq2_heatmap.png)
 
