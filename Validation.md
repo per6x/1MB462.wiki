@@ -12,6 +12,8 @@ The paper studied the whole genome, so many differences are expected.
 | Contig/scaffold structure | 14 pseudochromosomes | 85 contigs | The paper used Hi-C; we did not |
 | Contig N50 | 6.60 Mb | 0.90 Mb | Our assembly is more fragmented |
 | BUSCO complete | about 97% | 10.1% | BUSCO expects a whole genome |
+| Merqury QV | not reported | 23.84 | Corrected chr3-read Merqury run |
+| Merqury chr3 k-mer completeness | not reported | 84.80% | Old whole-genome-read run was the wrong scope and gave 9.05% |
 
 ![Assembly comparison](figures/assembly_qc/paper_comparison.png)
 

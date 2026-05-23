@@ -12,7 +12,7 @@ The pipeline worked, but the assembly is fragmented.
 |---|---|
 | Assembly | 18.29 Mb in 85 contigs, N50 about 900 kb |
 | Assembly QC | Gap-free, but much less complete than the published genome |
-| Merqury | QV 24.78; 9.05% whole-genome k-mer completeness |
+| Merqury | QV 23.84; 84.80% chr3 k-mer completeness |
 | Repeats | 23.78% masked with a custom repeat library |
 | Gene prediction | 3,412 genes and 3,616 proteins |
 | Annotation | 1,798 proteins annotated by eggNOG |
@@ -30,8 +30,8 @@ This volcano plot is the main summary of the expression result. The strongest he
 | Page | What it covers |
 |---|---|
 | [Project plan](Project-Plan) | Workflow and project scope |
-| [Daily log](Daily-Log) | Short work record |
 | [Validation](Validation) | Comparison with Zhou et al. 2023 |
+| [Question answers](Question-Answers) | All grade 4 and grade 5 question answers in one page |
 | [01 Quality control](01-Quality-Control) | Raw read quality |
 | [02 Read trimming](02-Read-Trimming) | Trimmomatic and after-trimming FastQC |
 | [03 Genome assembly](03-Genome-Assembly) | Flye and Pilon |

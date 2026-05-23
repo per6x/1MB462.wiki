@@ -135,7 +135,7 @@ Source: [04 - Assembly QC](04-Assembly-QC)
 A k-mer is a short DNA word of length `k`. Merqury uses these words to check whether DNA words in the reads are also found in the assembly.
 
 **29. What does the k-mer distribution look like?**  
-Most of the whole-genome read signal is not in our assembly. That is expected because we only assembled chr3, while the reads came from the whole genome.
+Most chr3 read k-mers are supported by the assembly, but some remain read-only. That missing part explains why the corrected chr3 completeness is 84.80% rather than close to 100%.
 
 **30. Why does Merqury use raw reads as ground truth?**  
 The raw Illumina reads give us independent evidence. If Merqury used the assembly as the truth, assembly mistakes could be counted as correct. It would be like checking student's answer against his own answers - all correct.

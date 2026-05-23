@@ -36,10 +36,10 @@ Note on trimming: only the chr3 Illumina DNA reads are trimmed (step 2). The RNA
 
 | Tool | Input | Output |
 |---|---|---|
-| Merqury | meryl k-mer DB built from whole-genome Illumina (`reads/whole_genome_data/CRR809859_*.fq.gz`) + polished chr3 assembly | QV score + completeness % + spectra-cn plot |
+| Merqury | meryl k-mer DB built from trimmed chr3 Illumina reads + polished chr3 assembly | QV score + chr3 completeness % + spectra-cn plot |
 | Synteny (jcvi / MCscan) | our BRAKER3 GFF3 + protein FASTA, plus *C. purpureus* GFF + protein FASTA from `Ceratodon_purpureus/` | dotplot + bar chart of syntenic blocks between our chr3 and *C. purpureus* |
 
-We use the whole-genome Illumina reads for Merqury (rather than the chr3 subset) because it treats the raw reads as k-mer ground truth, and more reads gives a more reliable estimate.
+The final Merqury run uses chr3 Illumina reads because the assembly is chr3-only. The earlier whole-genome-read Merqury run is kept as a wrong attempt: it gave a misleading 9.05% completeness because a chr3 assembly cannot contain most whole-genome k-mers.
 
 The slowest steps are probably the Flye assembly and BRAKER3, but since we only work on one chromosome both should finish in a couple of hours. If something breaks we have the buffer days around the compulsory sessions to re-run.
 
@@ -76,7 +76,7 @@ What we have:
 - **RNA-Seq reads:** 3 Control samples and 3 Heat_42°C_12h samples, paired-end Illumina.
 - **Reference genome of *Ceratodon purpureus*** (FASTA + GFF + proteins) for the synteny extra.
 - **BRAKER3 Singularity image** (`braker3.sif`) already provided.
-- **Whole-genome Illumina reads** (CRR809859) in `reads/whole_genome_data/` - we may use these for analyses that need all the raw reads rather than just the chr3 subset (for example Merqury, where Illumina reads serve as the k-mer ground truth).
+- **Whole-genome Illumina reads** (CRR809859) in `reads/whole_genome_data/` - available for analyses that truly need genome-wide raw reads. They were tested for Merqury first, but that was the wrong scope for chr3 completeness, so the final Merqury run uses chr3 Illumina reads.
 
 For storage we follow the course rules:
 

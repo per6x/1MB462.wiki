@@ -60,24 +60,28 @@ In our case the BUSCO results are not super informative, they can only give us a
 
 ## Merqury
 
-Merqury compares k-mers from Illumina reads with k-mers in the assembly. We used whole-genome Illumina reads, as planned, against our chr3 assembly.
+Merqury compares k-mers from Illumina reads with k-mers in the assembly. The main analysis now uses the corrected chr3-only run: trimmed chr3 Illumina reads against the Pilon-polished chr3 assembly.
 
 | Metric | Value |
 |---|---:|
-| Assembly-only k-mers | 1,236,426 |
-| QV | 24.78 |
-| Estimated error rate | 0.00333 |
-| Whole-genome k-mer completeness | 9.05% |
+| Assembly-only k-mers | 1,523,620 |
+| QV | 23.84 |
+| Estimated error rate | 0.00413 |
+| Chr3 k-mer completeness | 84.80% |
 
 ![Merqury k-mer spectrum](figures/assembly_qc/merqury_spectra_cn_log.png)
 
 A k-mer is a short DNA word. For example, if `k = 3`, the sequence `ATGCA` has the k-mers `ATG`, `TGC`, and `GCA`. Merqury counts these short words in the Illumina reads and in the assembly, then checks how well they match.
 
-In the plot, the x-axis shows how many times a k-mer appears in the read data. The y-axis shows how many k-mers have that count. The gray area shows k-mers found in the reads but not in our assembly. The colored parts show k-mers that are also found in the assembly. Most of the plot is gray because our reads came from the whole genome, but our assembly only contains chromosome 3.
+In the plot, the x-axis shows how many times a k-mer appears in the chr3 read data. The y-axis shows how many k-mers have that count. The gray area shows k-mers found in the reads but not in our assembly. The colored parts show k-mers that are also found in the assembly.
 
-The 9.05% completeness is not an indicator that our assembly is bad. Our assembly is about one tenth of the paper's whole genome size, so a chr3-only assembly should contain only a small part of the whole-genome k-mer signal.
+The 84.80% completeness is the meaningful value for this project because both the read database and the assembly represent chr3. It means that most chr3 read k-mers are recovered in the assembly, while about 15% are missing.
 
-The QV value is 24.78, which means the assembly is mostly accurate but still has some errors. The estimated error rate is 0.00333, so about 3 bases in every 1000 may be wrong according to this.
+The QV value is 23.84. The estimated error rate is 0.00413, so about 4 bases in every 1000 may be wrong according to this k-mer estimate.
+
+### Wrong first Merqury attempt
+
+The first Merqury attempt used the whole-genome Illumina reads against a chr3-only assembly (`analyses/07_merqury/results/`). That run gave QV 24.78 and 9.05% completeness. The QV was still usable as a rough accuracy estimate, but the completeness value was the wrong scope: a chr3 assembly cannot contain most whole-genome k-mers. I kept the old run as the wrong/initial attempt and use `analyses/07_merqury/results_chr3/` as the main Merqury result.
 
 ## Grade 5 Merqury Questions
 
@@ -85,7 +89,7 @@ The QV value is 24.78, which means the assembly is mostly accurate but still has
 A k-mer is a short DNA word of length `k`. Merqury uses these words to check whether DNA words in the reads are also found in the assembly.
 
 **29. What does the k-mer distribution look like?**  
-Most of the whole-genome read signal is not in our assembly. That is expected because we only assembled chr3, while the reads came from the whole genome.
+Most chr3 read k-mers are supported by the assembly, but there is still a read-only part. That missing part explains why chr3 k-mer completeness is 84.80% rather than close to 100%.
 
 **30. Why does Merqury use raw reads as ground truth?**  
 The raw Illumina reads give us independent evidence. If Merqury used the assembly as the truth, assembly mistakes could be counted as correct. It would be like checking student's answer against his own answers - all correct.
